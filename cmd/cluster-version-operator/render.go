@@ -23,6 +23,7 @@ var (
 		releaseImage               string
 		clusterVersionManifestPath string
 		featureGateManifestPath    string
+		imageRegistryCAFile        string
 		outputDir                  string
 	}
 )
@@ -33,6 +34,7 @@ func init() {
 	renderCmd.PersistentFlags().StringVar(&renderOpts.releaseImage, "release-image", "", "The Openshift release image url.")
 	renderCmd.PersistentFlags().StringVar(&renderOpts.clusterVersionManifestPath, "cluster-version-manifest-path", "", "ClusterVersion manifest input path.")
 	renderCmd.PersistentFlags().StringVar(&renderOpts.featureGateManifestPath, "feature-gate-manifest-path", "", "FeatureGate manifest input path.")
+	renderCmd.PersistentFlags().StringVar(&renderOpts.imageRegistryCAFile, "image-registry-ca-file", "", "Path to the image registry CA certificate file. When provided, the CA is copied to the bootstrap output directory for MCO consumption via --bootstrap-certs.")
 }
 
 func runRenderCmd(cmd *cobra.Command, args []string) {
@@ -45,7 +47,7 @@ func runRenderCmd(cmd *cobra.Command, args []string) {
 	if renderOpts.releaseImage == "" {
 		klog.Fatalf("missing --release-image flag, it is required")
 	}
-	if err := payload.Render(renderOpts.outputDir, renderOpts.releaseImage, renderOpts.clusterVersionManifestPath, renderOpts.featureGateManifestPath, clusterProfile()); err != nil {
+	if err := payload.Render(renderOpts.outputDir, renderOpts.releaseImage, renderOpts.clusterVersionManifestPath, renderOpts.featureGateManifestPath, renderOpts.imageRegistryCAFile, clusterProfile()); err != nil {
 		klog.Fatalf("Render command failed: %v", err)
 	}
 }
