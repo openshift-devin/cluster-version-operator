@@ -23,7 +23,10 @@ import (
 )
 
 // Render renders critical manifests from /manifests to outputDir.
-func Render(outputDir, releaseImage, clusterVersionManifestPath, featureGateManifestPath, clusterProfile string) error {
+// If imageRegistryCAFile is non-empty, the CA certificate file is copied to the
+// bootstrap output directory so the MCO can consume it via --bootstrap-certs for
+// HyperShift hosted clusters.
+func Render(outputDir, releaseImage, clusterVersionManifestPath, featureGateManifestPath, imageRegistryCAFile, clusterProfile string) error {
 	var (
 		manifestsDir        = filepath.Join(DefaultPayloadDir, CVOManifestDir)
 		releaseManifestsDir = filepath.Join(DefaultPayloadDir, ReleaseManifestDir)
@@ -86,6 +89,36 @@ func Render(outputDir, releaseImage, clusterVersionManifestPath, featureGateMani
 	if agg != nil {
 		return fmt.Errorf("error rendering manifests: %v", agg.Error())
 	}
+
+	if imageRegistryCAFile != "" {
+		if err := copyImageRegistryCA(imageRegistryCAFile, oBootstrapDir); err != nil {
+			return fmt.Errorf("error copying image registry CA to bootstrap directory: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// copyImageRegistryCA copies the image registry CA certificate file into the
+// bootstrap output directory. The MCO bootstrap server consumes this file via
+// its --bootstrap-certs flag to include the CA in the ignition payload for
+// HyperShift hosted cluster worker nodes.
+func copyImageRegistryCA(caFile, bootstrapDir string) error {
+	data, err := os.ReadFile(caFile)
+	if err != nil {
+		return fmt.Errorf("failed to read image registry CA file %s: %w", caFile, err)
+	}
+
+	if err := os.MkdirAll(bootstrapDir, 0666); err != nil {
+		return fmt.Errorf("failed to create bootstrap directory %s: %w", bootstrapDir, err)
+	}
+
+	dest := filepath.Join(bootstrapDir, filepath.Base(caFile))
+	if err := os.WriteFile(dest, data, 0666); err != nil {
+		return fmt.Errorf("failed to write image registry CA to %s: %w", dest, err)
+	}
+
+	klog.Infof("Copied image registry CA from %s to %s", caFile, dest)
 	return nil
 }
 
